@@ -20,6 +20,7 @@
      stuck seam that scrolling content bleeds through. */
   padding: 0 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;   /* the rail's end is not the page's cue: without this the wheel carries on into the document and drags the link rail under #root into view (index.html) */
   scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
@@ -325,6 +326,7 @@
 .stage-scroll {
   height: 100%;
   overflow-y: auto;      /* the scene content scrolls here; the overlay stays put */
+  overscroll-behavior: contain;   /* as on .rail: reaching the end here does not scroll the document */
   overflow-x: hidden;    /* Scale bleed clips at the canvas edge — no h-scrollbar */
   scrollbar-gutter: stable;
   padding: var(--spacing-07, 32px) var(--spacing-08, 48px) var(--spacing-09, 64px);
@@ -1318,3 +1320,48 @@ body:has(.canvas) .wm-ov-cols { left: var(--ov-left, 264px); right: var(--ov-rig
    what sits under its spill instead of glowing through it. The OFL line is 8px under the pill: positioned, it
    comes after the button in the stacking order and sits on the light. SDR keeps today's stacking. */
 @media (dynamic-range: high) { .dl-ofl { position: relative; } }
+
+/* ── Short windows ─────────────────────────────────────────────────────────────
+   The rail wants about 900px of height to show the open row's pad at its full size, and
+   below about 785px the pad is at its 100px floor and the rail scrolls. Two steps give the
+   height back to the pad (Shell.tsx re-measures --pad-max and the pins from the rows'
+   real heights, so nothing here is a number it has to know):
+   - under 880px the spacing tightens: the row headers' padding and the rail's gap;
+   - under 760px the closed rows also drop their summary line.
+   Desktop only: the phone layout (max-width: 680px) has its own rail. */
+@media (max-height: 880px) and (min-width: 681px) {
+  .rail { gap: var(--spacing-05, 16px); }
+  .rail-stack { margin-bottom: calc(-1 * var(--spacing-05, 16px)); }
+  .rail-seam { padding: var(--spacing-03, 8px) 0 var(--spacing-01, 4px); }
+  .rail-seam-reset { top: var(--spacing-02, 6px); }
+  .rail-row:first-child .rail-seam-reset { top: 5px; }
+}
+@media (max-height: 760px) and (min-width: 681px) {
+  .rail-seam-sum { display: none; }
+}
+
+/* ── The stage's content fades out behind the floating Try block ──────────────────
+   The controls float over the foot of the stage, so a scrolled specimen used to run under
+   them at full ink and fight the pills. The scroll box is masked instead, on the same eased
+   stops as the paragraph's Read more fade (scenes.css, --fade-mask): opaque down to a little
+   above the block, gone by the middle of it, and the canvas ground shows through.
+   --try-h is the block's measured height (TryBar sets it on .canvas inline; it has one to
+   three bands). The scroll room grows with it, so the last line still clears the fade at the
+   end of the scroll. Not on the UI board or the metrics stage, which own their whole box,
+   and not on the phone, where the block is a tray. */
+.canvas { --try-h: 0px; }   /* resting value; TryBar measures the real one */
+@media (min-width: 681px) {
+  .canvas.wm-grid--bleed .stage-scroll:not(.stage-scroll--flush, .stage-scroll--bleed) {
+    --try-fade-top: calc(100% - var(--try-h) - var(--spacing-06, 24px));   /* where the fade starts */
+    --try-fade-h: calc(var(--try-h) * .5 + var(--spacing-06, 24px));       /* ...and how far it runs */
+    --try-fade: linear-gradient(to bottom,
+      #000 var(--try-fade-top),   /* color-lint: allow -- mask alpha, not ink */
+      rgb(0 0 0 / .92) calc(var(--try-fade-top) + var(--try-fade-h) * .25),
+      rgb(0 0 0 / .78) calc(var(--try-fade-top) + var(--try-fade-h) * .45),
+      rgb(0 0 0 / .55) calc(var(--try-fade-top) + var(--try-fade-h) * .65),
+      rgb(0 0 0 / .28) calc(var(--try-fade-top) + var(--try-fade-h) * .82),
+      transparent calc(var(--try-fade-top) + var(--try-fade-h)));
+    -webkit-mask-image: var(--try-fade); mask-image: var(--try-fade);
+    padding-bottom: max(calc(var(--spacing-09, 64px) * 2), calc(var(--try-h) + var(--spacing-07, 32px)));
+  }
+}

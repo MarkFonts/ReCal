@@ -726,7 +726,8 @@ function TryPop({ label, icon, end, caret = true, children }: { label: string; i
   }, [open])
   return (
     <div className="try-pop" ref={ref}>
-      <AccentButton look="q5" shape="chip" lit={open} className={open ? undefined : 'try-btn'}
+      {/* data-hdr="avif", on all three AccentButtons: the JPEG XL lights decode with black bars and dots in Chrome 158 and Safari (the rim paints a bar through the label), so stay on the AVIF path until wm-primitives ships clean JXLs */}
+      <AccentButton look="q5" shape="chip" data-hdr="avif" lit={open} className={open ? undefined : 'try-btn'}
         aria-expanded={open} onClick={() => setOpen(o => !o)}>
         {icon && <Icon name={icon} size={16} state={open ? 'active' : 'rest'} className="try-btn-ic" />}{label}{caret && <Chevron dir={open ? -1 : 1} width={10} height={6} className="try-btn-caret" />}
       </AccentButton>
@@ -809,6 +810,8 @@ function TryBar({ mode, vmActive, size, setSize, tracking, setTracking, leading,
         const next = gs[i + 1]
         if (!next || Math.abs(next.offsetTop - g.offsetTop) > 2) g.setAttribute('data-eol', ''); else g.removeAttribute('data-eol')
       })
+      // the stage fades its content out behind the float (shell.css, --try-h): the float's height changes with its bands
+      bar.closest<HTMLElement>('.canvas')?.style.setProperty('--try-h', `${bar.offsetHeight}px`)
     }
     mark()
     const ro = new ResizeObserver(mark)
@@ -895,7 +898,7 @@ function TryBar({ mode, vmActive, size, setSize, tracking, setTracking, leading,
       onChange={v => para ? patchPara({ wght: Math.round(v as number) }) : dispatch({ type: 'setPreview', tag: 'wght', value: v as number })} />
   )
   const italicBtn = (
-    <AccentButton look="q5" shape="chip" lit={merged.ital >= 0.5} className={merged.ital >= 0.5 ? undefined : 'try-btn'}
+    <AccentButton look="q5" shape="chip" data-hdr="avif" lit={merged.ital >= 0.5} className={merged.ital >= 0.5 ? undefined : 'try-btn'}
       aria-pressed={merged.ital >= 0.5} disabled={naItal}
       onClick={() => dispatch({ type: 'setPreview', tag: 'ital', value: merged.ital >= 0.5 ? 0 : 1 })}><Icon name="format_italic" size={16} state={merged.ital >= 0.5 ? 'active' : 'rest'} className="try-btn-ic" />Italic</AccentButton>
   )
@@ -1140,7 +1143,7 @@ function DownloadFooter({ engine }: { engine: ReturnType<typeof useFontEngine> }
         </div>
       )}
       <div className="dl-act">
-        <AccentButton look="q5" shape="pill"
+        <AccentButton look="q5" shape="pill" data-hdr="avif"
           disabled={engine.building || (!engine.ready && !devFake)}
           onPointerEnter={() => prefetch(true)}
           onClick={() => { if (engine.ready) doDownload(); else if (devFake) playHolo() }}
