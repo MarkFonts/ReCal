@@ -177,14 +177,16 @@ function Rail({ engine, collapsed, onToggle }: { engine: ReturnType<typeof useFo
   // row or the footer changes size (a wrapping summary, the footer's "change" options).
   useLayoutEffect(() => {
     const rail = railRef.current
+    const scroll = rail?.querySelector<HTMLElement>('.rail-scroll')
     const stack = rail?.querySelector('.rail-stack')
     const foot = rail?.querySelector('.rail-dl') as HTMLElement | null
-    if (!rail || !stack || !foot || open === null) return
+    if (!rail || !scroll || !stack || !foot || open === null) return
     const rows = Array.from(stack.children) as HTMLElement[]
     const apply = () => {
       let top = 0
       for (let i = 0; i < open; i++) { rows[i].style.setProperty('--pin-top', `${top}px`); top += rows[i].offsetHeight }
-      let bottom = foot.offsetHeight
+      let bottom = 0   // the footer sits under the scroll box, not in it
+      rail.style.setProperty('--rail-gutter', `${scroll.offsetWidth - scroll.clientWidth}px`)   // the footer insets its content by the scrollbar gutter it no longer has (shell.css)
       rows[open].style.setProperty('--pin-top', `${top}px`)   // the open row's own header sticks below the rows above it
       for (let i = rows.length - 1; i > open; i--) { rows[i].style.setProperty('--pin-bottom', `${bottom}px`); bottom += rows[i].offsetHeight }
       // The open row's pad takes what is left once everything else is on screen, so the
@@ -194,17 +196,17 @@ function Rail({ engine, collapsed, onToggle }: { engine: ReturnType<typeof useFo
       const pad = rows[open].querySelector<HTMLElement>('.shape-pad')
       if (pad) {
         const px = (v: string) => parseFloat(v) || 0
-        const kids = (Array.from(rail.children) as HTMLElement[]).filter(k => getComputedStyle(k).display !== 'none')
-        // bottom margins only: the footer's `margin-top: auto` computes to whatever space is spare, which is the number being looked for
+        const kids = (Array.from(scroll.children) as HTMLElement[]).filter(k => getComputedStyle(k).display !== 'none')
         const need = kids.reduce((n, k) => n + k.offsetHeight + px(getComputedStyle(k).marginBottom), 0)
-          + px(getComputedStyle(rail).rowGap) * (kids.length - 1)
-        rail.style.setProperty('--pad-max', `${rail.clientHeight - need + pad.offsetHeight}px`)
+          + px(getComputedStyle(scroll).rowGap) * (kids.length - 1)
+        rail.style.setProperty('--pad-max', `${scroll.clientHeight - need + pad.offsetHeight}px`)
       }
     }
     apply()
     const ro = new ResizeObserver(apply)
     ro.observe(foot)
     ro.observe(rail)
+    ro.observe(scroll)
     rows.forEach((r, i) => { if (i !== open) ro.observe(r) })
     return () => ro.disconnect()
   }, [open, collapsed])
@@ -265,6 +267,9 @@ function Rail({ engine, collapsed, onToggle }: { engine: ReturnType<typeof useFo
       onPointerDown={() => { if (!collapsed && state.recalMode !== 'edit') dispatch({ type: 'setRecalMode', mode: 'edit' }) }}
       onClick={collapsed ? onToggle : undefined}>
       <div className="rail-collapsed-label">ReCal Builder</div>
+      {/* The scroll box. The Download footer is its sibling, not its child: inside the scroller it could not reach
+          the scrollbar gutter, and the pill's light stopped 7px short of the rail's right edge. */}
+      <div className="rail-scroll">
       {/* Narrow windows only (CSS): the open rail covers the whole viewport, so this is the way back. */}
       <button className="rail-close" onClick={onToggle}>
         <Chevron dir={-1} width={10} height={6} className="rail-close-chv" />Close
@@ -305,6 +310,7 @@ function Rail({ engine, collapsed, onToggle }: { engine: ReturnType<typeof useFo
         ))}
       </div>
 
+      </div>
       <DownloadFooter engine={engine} />
 
       {/* YOUR ◆ state tag — hidden for now
@@ -516,7 +522,7 @@ function useFloatGrid(rootRef: React.RefObject<HTMLDivElement | null>, on: boole
       const cs = getComputedStyle(document.documentElement)
       const next: G = {
         W: root.getBoundingClientRect().width, cols: +cs.getPropertyValue('--grid-cols') || 24, g: parseFloat(cs.getPropertyValue('--grid-gutter')) || 24,
-        tabs: [...root.querySelectorAll('.canvas-bar [data-gk]')].map(e => [e.getAttribute('data-gk')!, textW(e)]),
+        tabs: [...root.querySelectorAll('.canvas-bar .mode-btn[data-gk]')].map(e => [e.getAttribute('data-gk')!, textW(e)]),
         sub: [...root.querySelectorAll('.mode-row [data-gk]')].map(e => [e.getAttribute('data-gk')!, textW(e)]),
       }
       setG(p => (p && JSON.stringify(p) === JSON.stringify(next) ? p : next))
@@ -566,6 +572,8 @@ function useFloatGrid(rootRef: React.RefObject<HTMLDivElement | null>, on: boole
     return out
   }, [g0])
 }
+
+const DESK_NAV = '(min-width: 681px)'   // shell.css: above the phone breakpoint the tabs are a column
 
 function Canvas({ size, setSize, tracking, setTracking, leading, setLeading, feats, toggleFeat, resetFeats, featStr }: {
   size: number; setSize: (n: number) => void
@@ -629,6 +637,15 @@ function Canvas({ size, setSize, tracking, setTracking, leading, setLeading, fea
   const navRef = useRef<HTMLDivElement>(null)
   const [navHeight, setNavHeight] = useState(0)
   const uiOverlay = mode === 'ui' && !vmActive
+  // Desktop: the tabs are a column over the canvas's left, so the UI board clears only the caption line
+  // (72px) and runs under the column; the phone's nav is rows in the flow, measured as before.
+  const [deskNav, setDeskNav] = useState(() => window.matchMedia(DESK_NAV).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(DESK_NAV)
+    const on = () => setDeskNav(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   useLayoutEffect(() => {
     const el = navRef.current
     if (!el) return
@@ -660,14 +677,18 @@ function Canvas({ size, setSize, tracking, setTracking, leading, setLeading, fea
     : <Scene mode={mode} size={size} ls={ls} leading={leading} featStr={featStr}
         source={source} setSource={setSource} measure={measure} pairs={pairs} glyphSet={glyphSet}
         paraStyles={paraStyles} scaleStyles={scaleStyles} selectedTiers={selectedTiers}
-        fit={fit} topInset={uiOverlay ? navHeight : 0} />
+        fit={fit} topInset={uiOverlay ? (deskNav ? 72 : navHeight) : 0} />
 
   return (
     <div ref={rootRef} className={`canvas wm-grid--bleed${vmActive ? ' canvas--vm' : ''}`}>
       <div ref={navRef} className={`canvas-nav${uiOverlay ? ' canvas-nav--overlay' : ''}`}>
         <div className="canvas-bar wm-grid wm-lines">
           <Modebar mode={mode} setMode={setMode} showInfo={showInfo} toggleInfo={() => setShowInfo(v => !v)}
-            gp={k => fg.tab[k]} />
+            gp={k => fg.tab[k]}
+            sub={m => (
+              <SceneControls mode={m} source={source} setSource={setSource}
+                pairs={pairs} togglePair={togglePair} glyphSet={glyphSet} setGlyphSet={setGlyphSet} />
+            )} />
           {fg.themeSpan > 0 && (
             <div className="theme-cell" style={{ ['--start' as string]: fg.themeStart, ['--span' as string]: fg.themeSpan, ['--start-md' as string]: fg.themeStart, ['--span-md' as string]: fg.themeSpan } as CSSProperties}>
               <ThemeSwitch />
@@ -946,8 +967,8 @@ function TryBar({ mode, vmActive, size, setSize, tracking, setTracking, leading,
   const scaleMeasure = has('measure')
     ? <TryDial label="Measure" value={measure} min={16} max={52} step={1} suffix="em" onChange={v => setMeasure(v as number)} /> : null
 
-  // Columns that have no controls on this tab are not rendered, and what is left packs left
-  // from the first grid column after TRY, each column a whole number of grid columns wide
+  // TRY is a caption on its own row above the controls. Columns that have no controls on this tab
+  // are not rendered, and what is left packs left from TRY's own column, each a whole number of grid columns wide
   // (its pills' natural width, rounded up), whole columns wrapping to a band that starts under
   // the first control. Column 1 Size/Tracking, 2 Optical size/Leading, 3 Weight/Italic+Features,
   // 4 the scene's (Styles/Alignment on Paragraph, tier menu/Measure on Scale); Reset after the last.
@@ -970,7 +991,8 @@ function TryBar({ mode, vmActive, size, setSize, tracking, setTracking, leading,
     }
     const L = spanFor(34, 2)               // the TRY label: the word
     put('lbl', 2, L)                       // TRY begins on column 2, its text on the column's left edge
-    const x0 = 2 + L
+    at.lbl = { ...at.lbl, gridRow: 1 }     // ... alone on the first row: the controls start under it, on the same column
+    const x0 = 2
     let cur = x0
     for (const it of present) {
       let s: number, extra: Record<string, number> | undefined
@@ -983,7 +1005,8 @@ function TryBar({ mode, vmActive, size, setSize, tracking, setTracking, leading,
       if (cur + s - 1 > cols) {
         cur = x0                             // whole column wraps to a new band ...
         if (it.key === 'r') {                // ... except Reset: alone on a band it would add an empty row while
-          put('r', 2, L)                     // disabled, so it sits under TRY (same two columns, bottom row) instead
+          const rs = spanFor(it.px, 2 + L)   // disabled, so it sits beside TRY on the caption row instead
+          put('r', 2 + L, rs)
           at.r = { ...at.r, gridRow: 1 }
           continue
         }
