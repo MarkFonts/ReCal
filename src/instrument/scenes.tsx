@@ -32,10 +32,11 @@ export const SCENES: { mode: SceneMode; label: string }[] = [
 // rather than replacing the content scene.
 // `gp` (the float's grid placement): maps a tab's key to its --start/--span, so each label sits on a
 // grid column edge; `data-gk` is how Shell measures the label text to choose the span.
-export function Modebar({ mode, setMode, showInfo, toggleInfo, gp }: {
+export function Modebar({ mode, setMode, showInfo, toggleInfo, gp, sub }: {
   mode: SceneMode; setMode: (m: SceneMode) => void
   showInfo: boolean; toggleInfo: () => void
   gp?: (key: string) => CSSProperties | undefined
+  sub?: (m: SceneMode) => ReactNode   // each tab's submenu, nested under it (the desktop's tab column; shell.css)
 }) {
   // On a phone the tab row scrolls sideways (shell.css); keep the chosen tab in view.
   const barRef = useRef<HTMLDivElement>(null)
@@ -45,14 +46,21 @@ export function Modebar({ mode, setMode, showInfo, toggleInfo, gp }: {
   return (
     <div className="modebar" ref={barRef}>
       {SCENES.map(s => (
-        <button key={s.mode} data-label={s.label} data-gk={`tab:${s.mode}`} style={gp?.(`tab:${s.mode}`)} className={`mode-btn${mode === s.mode ? ' on' : ''}`}
-          onClick={() => setMode(s.mode)}>{s.label}</button>
+        <Fragment key={s.mode}>
+          <button data-label={s.label} data-gk={`tab:${s.mode}`} style={gp?.(`tab:${s.mode}`)} className={`mode-btn${mode === s.mode ? ' on' : ''}`}
+            onClick={() => setMode(s.mode)}>{s.label}</button>
+          {sub && <div className="mode-sub"><div>{sub(s.mode)}</div></div>}
+        </Fragment>
       ))}
       <button data-label="Info" data-gk="tab:info" style={gp?.('tab:info')} className={`mode-btn${showInfo ? ' on' : ''}`}
         aria-pressed={showInfo} onClick={toggleInfo}>Info</button>
     </div>
   )
 }
+
+// A text source whose name is too long for the desktop's tab column on a narrow window (12 columns)
+// shows this instead there (shell.css).
+const SOURCE_SHORT: Record<string, string | undefined> = { 'A Tale of Two Cities': 'Tale of…' }
 
 // Persistent per-scene control bar — lives in the canvas above the stage (not in
 // the scroll area, so it never covers scene content). Only some scenes have controls.
@@ -81,7 +89,10 @@ export function SceneControls({ mode, source, setSource, pairs, togglePair, glyp
     <div className="scene-bar" ref={barRef}>
       <div className="text-tabs">
         {TEXT_SOURCES.map(k => (
-          <button key={k} data-label={k} data-gk={`sub:${k}`} style={gp?.(`sub:${k}`)} className={`text-tab${source === k ? ' on' : ''}`} onClick={() => setSource(k)}>{k}</button>
+          <button key={k} data-label={k} data-short={SOURCE_SHORT[k]} data-gk={`sub:${k}`} style={gp?.(`sub:${k}`)} className={`text-tab${source === k ? ' on' : ''}`} onClick={() => setSource(k)}
+            aria-label={SOURCE_SHORT[k] ? k : undefined}>
+            {SOURCE_SHORT[k] ? <><span className="lbl-full">{k}</span><span className="lbl-short">{SOURCE_SHORT[k]}</span></> : k}
+          </button>
         ))}
       </div>
     </div>

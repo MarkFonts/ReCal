@@ -13,18 +13,14 @@
 .rail {
   grid-area: rail;
   --pad-max: 9999px;   /* resting value: Shell.tsx measures the real one onto this element inline, the pads read it (.shape-pad) */
-  border-right: 1px solid transparent;   /* no rule between the rail and the canvas; the box keeps its width */
   background: var(--surface);
   /* No vertical padding: it lives on the header (below) so the sticky seams pin flush
      to the rail's top/bottom edges — padding here would leave a strip above/below a
      stuck seam that scrolling content bleeds through. */
-  padding: 0 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;   /* the rail's end is not the page's cue: without this the wheel carries on into the document and drags the link rail under #root into view (index.html) */
-  scrollbar-gutter: stable;
+  overflow: hidden;   /* the rail does not scroll: .rail-scroll does, and the Download footer sits under it. Also what lets the rail be shorter than its content: without it the grid sizes the rail to the content and nothing scrolls */
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-06, 24px);
+  --rail-gutter: 0px;   /* resting value: Shell.tsx measures .rail-scroll's scrollbar gutter onto this element inline, the footer reads it */
   /* The rail's bar sits on --surface, so the house thumb (--surface-hi) vanished into it:
      a long open row (Type Matrix) ran under the footer with nothing saying so. A thumb
      that reads on this ground, in the gutter outside the 16px side padding, so it never
@@ -36,7 +32,20 @@
    the overlay kind. Handing both back to `auto` lets the 6px ::-webkit-scrollbar of the house
    scrollbar.css apply, which stays visible without hovering. (Firefox keeps `thin`.) */
 @supports selector(::-webkit-scrollbar) {
-  .rail { scrollbar-width: auto; scrollbar-color: auto; }
+  .rail-scroll { scrollbar-width: auto; scrollbar-color: auto; }
+}
+/* The rail's scroll box: everything but the Download footer. The footer used to be a sticky child of the
+   scroller, which kept it out of the scrollbar gutter -- 7px the pill's light could not paint, a hard edge short
+   of the rail's own. As a sibling under the scroller it spans the rail edge to edge. */
+.rail-scroll {
+  flex: 1; min-height: 0;
+  padding: 0 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;   /* the rail's end is not the page's cue: without this the wheel carries on into the document and drags the link rail under #root into view (index.html) */
+  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-06, 24px);
 }
 
 /* Narrow window collapses the rail to a strip showing just its label; clicking the
@@ -525,6 +534,69 @@
 .canvas.wm-grid--bleed .scene-bar .drawer-label { width: auto; }
 .canvas.wm-grid--bleed .scene-bar .ui-credit { grid-column: var(--start, 1) / span var(--span, 1); padding-left: 0; }
 .canvas.wm-grid--bleed .mode-row .body-pairing { padding-left: 0; }
+/* THE TAB COLUMN (desktop, above the phone breakpoint). The tabs run top to bottom on columns 2-3, floating
+   over the canvas's left; the open tab's submenu is nested under it, indented (Modebar renders every tab's
+   SceneControls in a .mode-sub; only the open one shows, and nothing opens on hover). Every scene but the UI
+   board moves over two columns to clear it; the Try bar stays where it is. The old sub-row (.mode-row) keeps
+   only the status label and the UI caption, on the top line. The phone keeps its two scrolled rows. */
+.mode-sub { display: none; }
+.lbl-short { display: none; }
+@media (min-width: 681px) {
+  .canvas.wm-grid--bleed .canvas-nav {
+    position: absolute; inset: 0 0 auto; z-index: 3; display: grid; pointer-events: none;
+  }
+  .canvas.wm-grid--bleed .canvas-nav > * { grid-area: 1 / 1; align-items: start; align-self: start; align-content: start; background: none; }
+  .canvas.wm-grid--bleed .canvas-nav :is(button, a, .theme-cell) { pointer-events: auto; }
+  .canvas.wm-grid--bleed .canvas-bar .mode-btn { grid-column: 2 / span 2; }
+  .canvas.wm-grid--bleed .mode-row { padding-top: calc(var(--spacing-04, 12px) + 2px); }
+  .canvas.wm-grid--bleed .mode-row > * { grid-row: 1; }   /* the status label and the caption share the top line */
+  .canvas.wm-grid--bleed .mode-row .mode-label { grid-column: 7 / span 4; }
+  .canvas.wm-grid--bleed .mode-row .scene-bar { grid-column: 4 / -1; }
+  .canvas.wm-grid--bleed .mode-row .scene-bar :is(.text-tabs, .body-pairing) { display: none; }
+  .canvas.wm-grid--bleed .mode-row .scene-bar .ui-credit { grid-column: 1 / -1; padding-top: var(--spacing-03, 8px); }
+  .canvas.wm-grid--bleed .canvas-body:not(.canvas-body--full) .stage {
+    margin-left: calc(((100% - (var(--grid-cols, 24) - 1) * var(--grid-gutter, 24px)) / var(--grid-cols, 24) + var(--grid-gutter, 24px)) * 2);
+  }
+  /* 12 columns (below 1024px): two columns no longer clear the longest submenu item, so it goes by its short name */
+  @media (max-width: 1023px) {
+    .canvas.wm-grid--bleed .mode-sub .lbl-full { display: none; }
+    .canvas.wm-grid--bleed .mode-sub .lbl-short { display: inline; }
+    .canvas.wm-grid--bleed .mode-sub .text-tab[data-short]::after { content: attr(data-short); }
+  }
+  /* UI tab: the board runs under the tabs and the caption, so it fades there (as the scenes do behind TRY), to
+     a fifth of itself: a band along the top line, and a corner around the tab column. */
+  .canvas.wm-grid--bleed .canvas-body--full .stage {
+    --nav-fade: linear-gradient(to bottom, rgb(0 0 0 / .2) var(--spacing-06, 24px), #000 var(--spacing-09, 64px)),   /* color-lint: allow -- mask alpha, not ink */
+                radial-gradient(ellipse 230px 280px at 0 0, rgb(0 0 0 / .2) 70%, rgb(0 0 0 / .55) 85%, #000 100%);   /* color-lint: allow -- mask alpha, not ink */
+    -webkit-mask-image: var(--nav-fade); mask-image: var(--nav-fade);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+  }
+  /* the nested submenu */
+  .canvas.wm-grid--bleed .mode-sub {
+    grid-column: 2 / span 3; display: grid; grid-template-rows: 0fr; pointer-events: auto;
+    transition: grid-template-rows var(--dur) ease;
+  }
+  .canvas.wm-grid--bleed .mode-sub > div { overflow: hidden; min-height: 0; }
+  .canvas.wm-grid--bleed .mode-btn.on + .mode-sub { grid-template-rows: 1fr; }
+  .canvas.wm-grid--bleed .mode-btn.on + .mode-sub > div { overflow: visible; }   /* an open list never crops an item's hover frame */
+  .canvas.wm-grid--bleed .mode-btn:not(.on) + .mode-sub { visibility: hidden; }   /* closed lists are out of the tab order too */
+  .canvas.wm-grid--bleed .mode-sub .scene-bar { padding: 0 0 var(--spacing-03, 8px) var(--spacing-05, 16px); }
+  .canvas.wm-grid--bleed .mode-sub :is(.scene-bar, .text-tabs, .body-pairing, .feature-chips) {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0;
+  }
+  .canvas.wm-grid--bleed .mode-sub .ui-credit { display: none; }
+  /* "Body pairing" says what the toggles under it are; it is a descriptor, not a heading: the items' own
+     size, weight and colour, in italic (the real ital axis, never a synthesized slant) */
+  .canvas.wm-grid--bleed .mode-sub .drawer-label {
+    padding-block: var(--spacing-02, 6px); font-weight: 400; color: var(--text-muted);
+    font-style: normal; font-synthesis: none; font-variation-settings: 'opsz' 10, 'GEOM' 25, 'ital' 1;
+  }
+  /* FIRST LINES: each scene's first line of text sits on a tab's baseline -- Scale's tier caption and the
+     Glyphs caption on "Words", Paragraph's heading (at its default size) on "Scale". */
+  .canvas.wm-grid--bleed .stage-pad:has(.tier-token) { margin-top: calc(1px - var(--spacing-03, 8px)); }
+  .canvas.wm-grid--bleed .stage-pad--glyphs { margin-top: calc(var(--spacing-01, 4px) * -1); }
+  .canvas.wm-grid--bleed .stage-pad:not(.words-scene, .stage-pad--glyphs):not(:has(.tier-token)) { margin-top: var(--spacing-01, 4px); }
+}
 /* ?grid draws the columns over the canvas only (the rail is off the grid) */
 body:has(.canvas) .wm-ov-cols { left: var(--ov-left, 264px); right: var(--ov-right, 0px); }
 /* PHONE (<= 680px). The same layout, made to fit; the bottom sheet (Timeless-style) is a later pass.
@@ -687,9 +759,8 @@ body:has(.canvas) .wm-ov-cols { left: var(--ov-left, 264px); right: var(--ov-rig
    the open row is, and sits at the foot when the stack is short. It bleeds past the
    rail's side padding so its rule runs edge to edge. */
 .rail-dl {
-  position: sticky; bottom: 0; z-index: 2;
-  margin: auto -16px 0;
-  padding: var(--spacing-04, 12px) 16px var(--spacing-05, 16px);
+  position: relative; z-index: 2; flex: none;
+  padding: var(--spacing-04, 12px) calc(16px + var(--rail-gutter)) var(--spacing-05, 16px) 16px;   /* the right inset includes the scroller's gutter, so the footer's content keeps the column the rows have */
   display: flex; flex-direction: column; gap: var(--spacing-03, 8px);
   background: var(--surface); border-top: 1px solid transparent;   /* no rule above the Download footer */
 }
@@ -722,8 +793,8 @@ body:has(.canvas) .wm-ov-cols { left: var(--ov-left, 264px); right: var(--ov-rig
   padding: 14px 16px 16px;               /* token-lint: allow -- 14px is the pill spill's reach above the button */
 }
 .rail-dl > :not(.dl-act) { position: relative; z-index: 1; }   /* the download line and options sit on the light */
-/* overflow: clip, not hidden: it cuts the light at the footer's edges without making the footer (or the rail)
-   scroll, so the light can't add scrollbars. A rectangular clip keeps the HDR (a mask would not). */
+/* overflow: clip, not hidden: it cuts the light at the footer's edges without making the footer (or the
+   rail) scroll, so the light can't add scrollbars. A rectangular clip keeps the HDR (a mask would not). */
 .rail-dl { overflow: clip; }
 .rail-dl:has(.dl-progress) .dl-act { margin-bottom: 0; }   /* the bake line sits under it */
 /* "Building…" keeps its looping shimmer, over the unlit grey ink instead of its dark base (the base was for
@@ -830,7 +901,7 @@ body:has(.canvas) .wm-ov-cols { left: var(--ov-left, 264px); right: var(--ov-rig
 .rail-row { border-top: 1px solid var(--border-subtle); }
 .rail-row:first-child { border-top: 0; }
 .rail-row-body { display: flex; flex-direction: column; gap: var(--spacing-04, 12px); padding-bottom: var(--spacing-05, 16px); }
-.rail-stack { display: flex; flex-direction: column; position: relative; z-index: 0; margin-bottom: calc(-1 * var(--spacing-06, 24px)); }  /* own stacking context: diamonds (z 3) cannot climb over the pinned footer (z 2). The negative margin cancels the rail's 24px gap, so the last pinned header rests flush on the footer at the end of the scroll. */
+.rail-stack { display: flex; flex-direction: column; position: relative; z-index: 0; }  /* own stacking context for the diamonds (z 3). The stack is the scroll box's last child, so the last pinned header rests flush on the footer under it. */
 /* Neighbors of the open row stay on screen: rows above stick to the rail's top, rows below to
    the bottom, stacked directly over the download footer. Opaque and above the open row's
    lanes and diamonds (the stack is its own stacking context, so z 5 here still sits under the
@@ -1311,7 +1382,10 @@ body:has(.canvas) .wm-ov-cols { left: var(--ov-left, 264px); right: var(--ov-rig
    themselves are the primitive's: they grow on touch, so no height is pinned on them here. */
 .canvas.wm-grid--bleed .try .wm-accent, .canvas.wm-grid--bleed .try .try-btn, .canvas.wm-grid--bleed .try .style-menu-btn,
 .canvas.wm-grid--bleed .try .preview-reset { height: 30px; min-height: 30px; box-sizing: border-box; padding-block: 0; }
+/* TRY is a caption on its own row above the controls (TryBar): only as tall as the word, and the grid's 12px row
+   gap is pulled in to the 6px the pills keep between their own two rows. */
 .canvas.wm-grid--bleed .try-lbl { min-height: 30px; }
+@media (min-width: 681px) { .canvas.wm-grid--bleed .try-lbl { min-height: 0; margin-bottom: calc(-1 * var(--spacing-02, 6px)); } }   /* the phone tray lays TRY out itself */
 
 /* The Info panel, when open, starts below the theme switch in the top right. */
 .canvas.wm-grid--bleed .info-panel { padding-top: calc(var(--spacing-09, 64px)); }
@@ -1330,8 +1404,7 @@ body:has(.canvas) .wm-ov-cols { left: var(--ov-left, 264px); right: var(--ov-rig
    - under 760px the closed rows also drop their summary line.
    Desktop only: the phone layout (max-width: 680px) has its own rail. */
 @media (max-height: 880px) and (min-width: 681px) {
-  .rail { gap: var(--spacing-05, 16px); }
-  .rail-stack { margin-bottom: calc(-1 * var(--spacing-05, 16px)); }
+  .rail-scroll { gap: var(--spacing-05, 16px); }
   .rail-seam { padding: var(--spacing-03, 8px) 0 var(--spacing-01, 4px); }
   .rail-seam-reset { top: var(--spacing-02, 6px); }
   .rail-row:first-child .rail-seam-reset { top: 5px; }
